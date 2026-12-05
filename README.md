@@ -79,7 +79,7 @@ On iOS and Android, readers can opt in to local reminders from the dashboard aft
 
 ## Continuous Integration
 
-The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, and tests, then generates and compiles Android and iOS debug apps. Native project folders are generated from Expo config during CI and are not committed.
+The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, and tests, then generates and compiles Android and iOS debug apps. The iOS build compiles Expo modules from source because the precompiled `ExpoModulesCore` framework is not resolved by the simulator build. Native project folders are generated from Expo config during CI and are not committed.
 
 ## Mobile Releases
 
