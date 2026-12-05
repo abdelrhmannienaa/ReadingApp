@@ -72,3 +72,15 @@ sequenceDiagram
 - Shared book metadata is stored in `books`.
 - User-specific reading data is stored in `user_books`.
 - RLS policies use `auth.uid() = user_id` so users can access only their own library records.
+
+## Daily Goal Reminders
+
+On iOS and Android, readers can opt in to local reminders from the dashboard after setting a daily goal. They can choose a start and end hour (6 AM–10 PM) and a reminder interval (1, 2, 3, 4, or 6 hours); the default is 9 AM–9 PM every 3 hours. Reminders are scheduled ahead within the platform's pending-notification limit, and the rest of today's reminders are skipped when the goal is met. Notification permission is requested only when the reader turns reminders on. After adding `expo-notifications`, rebuild the native development app to include the notification module.
+
+## Continuous Integration
+
+The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, and tests, then generates and compiles Android and iOS debug apps. Native project folders are generated from Expo config during CI and are not committed.
+
+## Mobile Releases
+
+The Azure Static Web Apps steps in the course handout do not apply to this native mobile app. Mobile builds and store submissions need a chosen distribution target and Expo/EAS plus any required Apple or Google developer credentials; no web deployment is configured.

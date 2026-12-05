@@ -18,16 +18,29 @@ import RecentTab from "@/components/profile/recent-tab";
 import StatisticsTab from "@/components/profile/statistics-tab";
 import { Palette } from "@/constants/palette";
 import { BottomTabInset } from "@/constants/theme";
+import { disableGoalReminders } from "@/lib/goal-reminders";
 import { supabase } from "@/lib/supabase";
 
 const TABS = ["Recent", "Library", "Statistics"] as const;
 type Tab = (typeof TABS)[number];
 
 async function handleSignOut() {
+  let reminderError = "";
+  try {
+    await disableGoalReminders();
+  } catch (error) {
+    reminderError =
+      error instanceof Error
+        ? error.message
+        : "Could not stop reading reminders.";
+  }
+
   const { error } = await supabase.auth.signOut();
 
   if (error) {
     Alert.alert("Could not log out", error.message);
+  } else if (reminderError) {
+    Alert.alert("Could not stop reminders", reminderError);
   }
 }
 
