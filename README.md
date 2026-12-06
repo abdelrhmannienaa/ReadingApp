@@ -79,8 +79,10 @@ On iOS and Android, readers can opt in to local reminders from the dashboard aft
 
 ## Continuous Integration
 
-The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, and tests, then generates and compiles Android and iOS debug apps. The iOS build compiles Expo modules from source because the precompiled `ExpoModulesCore` framework is not resolved by the simulator build. Native project folders are generated from Expo config during CI and are not committed.
+The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, app tests, an API health check, and web/iOS/Android bundle exports, then compiles Android and iOS debug apps. The iOS build compiles Expo modules from source because the precompiled `ExpoModulesCore` framework is not resolved by the simulator build. Native project folders are generated from Expo config during CI and are not committed.
 
-## Mobile Releases
+## Web Preview
 
-The Azure Static Web Apps steps in the course handout do not apply to this native mobile app. Mobile builds and store submissions need a chosen distribution target and Expo/EAS plus any required Apple or Google developer credentials; no web deployment is configured.
+The app can also be exported as a single-page website and deployed to Vercel. Run `npm run build:web` to generate the `dist` directory. Vercel uses `vercel.json` to export the web app and route `/api/*` requests to the Express API function in `api/[...path].mjs`. The API serves book discovery/search data; user accounts and reading data continue to use Supabase from the client.
+
+To deploy, import this repository's root directory into Vercel with the **Other** preset and add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as project environment variables for Preview and Production. These are public client configuration values, not service-role secrets. Add the deployed Vercel URL to the Supabase Auth URL configuration and allowed redirect URLs so confirmation and password-reset links return to the website. Deploying a website does not create iOS or Android installable builds.

@@ -1,4 +1,4 @@
-name: Mobile CI
+name: App CI
 
 on:
   push:
@@ -38,6 +38,29 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Test API health endpoint
+        run: |
+          node --input-type=module <<'EOF'
+          import app from "./packages/express-backend/index.js";
+
+          const server = app.listen(0, "127.0.0.1");
+          await new Promise((resolve) => server.once("listening", resolve));
+
+          try {
+            const address = server.address();
+            const response = await fetch(`http://127.0.0.1:${address.port}/api/health`);
+            const body = await response.json();
+
+            if (!response.ok || body.message !== "Reademption backend is running") {
+              throw new Error("Backend health check failed.");
+            }
+          } finally {
+            await new Promise((resolve, reject) => {
+              server.close((error) => (error ? reject(error) : resolve()));
+            });
+          }
+          EOF
+
       - name: Bundle iOS app
         run: npx expo export --platform ios --output-dir /tmp/ios-export
         env:
@@ -46,6 +69,12 @@ jobs:
 
       - name: Bundle Android app
         run: npx expo export --platform android --output-dir /tmp/android-export
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://ci.example.invalid
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+
+      - name: Build web app
+        run: npm run build:web -- --output-dir /tmp/web-export
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://ci.example.invalid
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
