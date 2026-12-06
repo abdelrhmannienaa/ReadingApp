@@ -7,3 +7,38 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #151515;
+}
+
+#root {
+  overflow: hidden;
+  background: #222020;
+}
+
+@media (min-width: 520px) {
+  body {
+    display: grid;
+    place-items: center;
+  }
+
+  #root {
+    box-sizing: border-box;
+    width: 430px !important;
+    max-width: calc(100vw - 48px) !important;
+    height: min(900px, calc(100dvh - 48px)) !important;
+    min-width: 0 !important;
+    border: 1px solid #474545;
+    border-radius: 32px;
+    box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
+  }
+}

@@ -72,3 +72,17 @@ sequenceDiagram
 - Shared book metadata is stored in `books`.
 - User-specific reading data is stored in `user_books`.
 - RLS policies use `auth.uid() = user_id` so users can access only their own library records.
+
+## Daily Goal Reminders
+
+On iOS and Android, readers can opt in to local reminders from the dashboard after setting a daily goal. They can choose a start and end hour (6 AM–10 PM) and a reminder interval (1, 2, 3, 4, or 6 hours); the default is 9 AM–9 PM every 3 hours. Reminders are scheduled ahead within the platform's pending-notification limit, and the rest of today's reminders are skipped when the goal is met. Notification permission is requested only when the reader turns reminders on. After adding `expo-notifications`, rebuild the native development app to include the notification module.
+
+## Continuous Integration
+
+The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, type-checking, app tests, an API health check, and web/iOS/Android bundle exports, then compiles Android and iOS debug apps. The iOS build compiles Expo modules from source because the precompiled `ExpoModulesCore` framework is not resolved by the simulator build. Native project folders are generated from Expo config during CI and are not committed.
+
+## Web Preview
+
+The app can also be exported as a single-page website and deployed to Vercel. On wider screens, the web preview is shown in a centered phone-sized frame; narrow screens remain edge-to-edge. Run `npm run build:web` to generate the `dist` directory. Vercel uses `vercel.json` to export the web app. `api/[...path].mjs` handles API health checks, while the book search, discovery, and details endpoints have explicit function entry points under `api/books/` that reuse the Express app. The API serves book discovery/search data; user accounts and reading data continue to use Supabase from the client.
+
+To deploy, import this repository's root directory into Vercel with the **Other** preset and add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as project environment variables for Preview and Production. These are public client configuration values, not service-role secrets. Add the deployed Vercel URL to the Supabase Auth URL configuration and allowed redirect URLs so confirmation and password-reset links return to the website. Deploying a website does not create iOS or Android installable builds.

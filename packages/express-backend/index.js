@@ -1,7 +1,8 @@
 import cors from "cors";
 import "dotenv/config";
 import express from "express";
-import { supabase } from "./supabase.js";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -11,19 +12,6 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => {
   res.json({ message: "Reademption backend is running" });
-});
-
-app.get("/api/books", async (req, res) => {
-  const { data, error } = await supabase
-    .from("books")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-
-  res.json(data);
 });
 
 app.get("/api/books/search", async (req, res) => {
@@ -187,6 +175,13 @@ app.get("/api/books/discover", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Backend running at http://localhost:${PORT}`);
-});
+export default app;
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  app.listen(PORT, () => {
+    console.log(`Backend running at http://localhost:${PORT}`);
+  });
+}

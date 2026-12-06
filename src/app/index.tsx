@@ -3,6 +3,7 @@ import { BrandHeader } from "@/components/brand-header";
 import { GoalRing } from "@/components/dashboard/goal-ring";
 import { GoalSheet } from "@/components/dashboard/goal-sheet";
 import { HabitGrid } from "@/components/dashboard/habit-grid";
+import { GoalReminderSheet } from "@/components/dashboard/goal-reminder-sheet";
 import { LogReadingSheet } from "@/components/dashboard/log-reading-sheet";
 import { Palette } from "@/components/dashboard/palette";
 import { BottomTabInset } from "@/constants/theme";
@@ -14,14 +15,27 @@ import {
   sumMinutesByDay,
   toDateKey,
 } from "@/lib/reading-stats";
+import {
+  DEFAULT_GOAL_REMINDER_SETTINGS,
+  disableGoalReminders,
+  enableGoalReminders,
+  formatReminderHour,
+  syncGoalReminders,
+  updateGoalReminderSchedule,
+  type GoalReminderSchedule,
+  type GoalReminderSettings,
+} from "@/lib/goal-reminders";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Image,
+  Platform,
   Pressable,
   ScrollView,
+  Switch,
   type StyleProp,
   StyleSheet,
   Text,
@@ -40,11 +54,35 @@ export default function DashboardScreen() {
   const [logging, setLogging] = useState(false);
   const [showAllBooks, setShowAllBooks] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
+  const [goalReminderSettings, setGoalReminderSettings] =
+    useState<GoalReminderSettings>(DEFAULT_GOAL_REMINDER_SETTINGS);
+  const [editingGoalReminders, setEditingGoalReminders] = useState(false);
+  const [goalReminderBusy, setGoalReminderBusy] = useState(false);
+  const [goalReminderError, setGoalReminderError] = useState("");
 
   const loadDashboard = useCallback(async () => {
     setError("");
     try {
-      setData(await fetchDashboard());
+      const nextData = await fetchDashboard();
+      setData(nextData);
+
+      try {
+        const todayKey = toDateKey(new Date());
+        setGoalReminderSettings(
+          await syncGoalReminders({
+            goalMinutes: goalOn(todayKey, nextData.goals),
+            minutesRead:
+              sumMinutesByDay(nextData.sessions).get(todayKey) ?? 0,
+          }),
+        );
+        setGoalReminderError("");
+      } catch (reminderError) {
+        setGoalReminderError(
+          reminderError instanceof Error
+            ? reminderError.message
+            : "Could not update your reading reminders.",
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load your dashboard.",
@@ -57,6 +95,14 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDashboard();
+
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") {
+          loadDashboard();
+        }
+      });
+
+      return () => subscription.remove();
     }, [loadDashboard]),
   );
 
@@ -66,6 +112,86 @@ export default function DashboardScreen() {
   const goals = data?.goals ?? [];
   const goalToday = goalOn(toDateKey(today), goals);
   const streak = getCurrentStreak(today, minutesByDay, goals);
+  const canShowGoalReminders =
+    Platform.OS === "android" || Platform.OS === "ios";
+
+  async function handleGoalReminderChange(enabled: boolean) {
+    setGoalReminderError("");
+    setGoalReminderBusy(true);
+
+    try {
+      if (enabled) {
+        const permissionGranted = await enableGoalReminders();
+        if (!permissionGranted) {
+          setGoalReminderSettings((settings) => ({
+            ...settings,
+            enabled: false,
+          }));
+          setGoalReminderError(
+            "Allow notifications in your device settings to turn on reminders.",
+          );
+          return;
+        }
+        setGoalReminderSettings(
+          await syncGoalReminders({
+            goalMinutes: goalToday,
+            minutesRead: minutesToday,
+          }),
+        );
+      } else {
+        setGoalReminderSettings(await disableGoalReminders());
+      }
+    } catch (reminderError) {
+      setGoalReminderSettings((settings) => ({
+        ...settings,
+        enabled: false,
+      }));
+      const errorMessage =
+        reminderError instanceof Error
+          ? reminderError.message
+          : "Could not update your reading reminders.";
+      setGoalReminderError(errorMessage);
+
+      if (enabled) {
+        try {
+          await disableGoalReminders();
+        } catch (cleanupError) {
+          const cleanupMessage =
+            cleanupError instanceof Error
+              ? cleanupError.message
+              : "Could not clear the reminder schedule.";
+          setGoalReminderError(`${errorMessage} ${cleanupMessage}`);
+        }
+      }
+    } finally {
+      setGoalReminderBusy(false);
+    }
+  }
+
+  async function handleGoalReminderScheduleSave(
+    schedule: GoalReminderSchedule,
+  ) {
+    setGoalReminderError("");
+    setGoalReminderBusy(true);
+
+    try {
+      setGoalReminderSettings(await updateGoalReminderSchedule(schedule));
+      const settings = await syncGoalReminders({
+        goalMinutes: goalToday,
+        minutesRead: minutesToday,
+      });
+      setGoalReminderSettings(settings);
+      setEditingGoalReminders(false);
+    } catch (reminderError) {
+      setGoalReminderError(
+        reminderError instanceof Error
+          ? reminderError.message
+          : "Could not save your reminder schedule.",
+      );
+    } finally {
+      setGoalReminderBusy(false);
+    }
+  }
 
   const books = data?.books ?? [];
   const activeBook =
@@ -178,6 +304,41 @@ export default function DashboardScreen() {
                   </View>
                 </Pressable>
                 <HabitGrid rows={buildHabitGrid(today, minutesByDay, goals)} />
+                {canShowGoalReminders ? (
+                  <View style={styles.reminderCard}>
+                    <View style={styles.reminderCopy}>
+                      <Text style={styles.reminderTitle}>Goal reminders</Text>
+                      <Text style={styles.mutedText}>
+                        {minutesToday >= goalToday
+                          ? "Today's reminders pause when your goal is complete."
+                          : `Every ${goalReminderSettings.intervalHours} hour${goalReminderSettings.intervalHours === 1 ? "" : "s"}, ${formatReminderHour(goalReminderSettings.startHour)} to ${formatReminderHour(goalReminderSettings.endHour)}.`}
+                      </Text>
+                      <Pressable
+                        onPress={() => setEditingGoalReminders(true)}
+                        disabled={goalReminderBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit reminder times and frequency"
+                      >
+                        <Text style={styles.reminderEdit}>
+                          Edit schedule
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Switch
+                      value={goalReminderSettings.enabled}
+                      onValueChange={handleGoalReminderChange}
+                      disabled={goalReminderBusy}
+                      trackColor={{ false: Palette.tile, true: Palette.red }}
+                      accessibilityLabel="Daily reading goal reminders"
+                      accessibilityHint="Sends reminders at your chosen times while today's goal is incomplete."
+                    />
+                    {goalReminderError ? (
+                      <Text style={styles.reminderError}>
+                        {goalReminderError}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
               </>
             )}
 
@@ -247,6 +408,16 @@ export default function DashboardScreen() {
             setLogging(false);
             loadDashboard();
           }}
+        />
+      ) : null}
+
+      {editingGoalReminders ? (
+        <GoalReminderSheet
+          schedule={goalReminderSettings}
+          saving={goalReminderBusy}
+          error={goalReminderError}
+          onClose={() => setEditingGoalReminders(false)}
+          onSave={handleGoalReminderScheduleSave}
         />
       ) : null}
     </View>
@@ -486,5 +657,34 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     gap: 8,
+  },
+  reminderCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
+    backgroundColor: Palette.card,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 8,
+  },
+  reminderCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  reminderTitle: {
+    color: Palette.text,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  reminderEdit: {
+    color: Palette.red,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  reminderError: {
+    flexBasis: "100%",
+    color: Palette.error,
+    fontSize: 13,
   },
 });
