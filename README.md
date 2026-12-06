@@ -83,6 +83,6 @@ The GitHub Actions workflow in `.github/workflows/ci-testing.yml` runs linting, 
 
 ## Web Preview
 
-The app can also be exported as a single-page website and deployed to Vercel. Run `npm run build:web` to generate the `dist` directory. Vercel uses `vercel.json` to export the web app and route `/api/*` requests to the Express API function in `api/[...path].mjs`. The API serves book discovery/search data; user accounts and reading data continue to use Supabase from the client.
+The app can also be exported as a single-page website and deployed to Vercel. Run `npm run build:web` to generate the `dist` directory. Vercel uses `vercel.json` to export the web app. `api/[...path].mjs` handles API health checks, while the book search, discovery, and details endpoints have explicit function entry points under `api/books/` that reuse the Express app. The API serves book discovery/search data; user accounts and reading data continue to use Supabase from the client.
 
 To deploy, import this repository's root directory into Vercel with the **Other** preset and add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as project environment variables for Preview and Production. These are public client configuration values, not service-role secrets. Add the deployed Vercel URL to the Supabase Auth URL configuration and allowed redirect URLs so confirmation and password-reset links return to the website. Deploying a website does not create iOS or Android installable builds.
