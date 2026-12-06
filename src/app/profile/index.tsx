@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 
-import { fetchMyLibrary, fetchUserStatistics } from "@/api";
+import { fetchUserStatistics, type UserStatistics } from "@/api";
 import { BrandHeader } from "@/components/brand-header";
 import LibraryTab from "@/components/profile/library-tab";
 import RecentTab from "@/components/profile/recent-tab";
@@ -46,10 +46,10 @@ async function handleSignOut() {
 
 export default function ProfileScreen() {
   const [selectedTab, setSelectedTab] = useState<Tab>("Recent");
-  const [username, setUsername] = useState("");
-  const [booksInLibrary, setBooksInLibrary] = useState(0);
-  const [booksRead, setBooksRead] = useState(0);
-  const [currentStreak, setCurrentStreak] = useState(0);
+  const [profileStatistics, setProfileStatistics] =
+    useState<UserStatistics | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
   // Changing this remounts the selected tab so it loads fresh data.
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -60,27 +60,25 @@ export default function ProfileScreen() {
       let active = true;
 
       async function loadProfile() {
+        setProfileLoading(true);
+        setProfileError("");
+
         try {
-          const [statistics, library] = await Promise.all([
-            fetchUserStatistics(),
-            fetchMyLibrary(),
-          ]);
+          const statistics = await fetchUserStatistics();
           if (!active) return;
 
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-
-          setUsername(
-            statistics?.username || user?.email?.split("@")[0] || "Reader",
-          );
-          setBooksInLibrary(library.length);
-          setBooksRead(
-            library.filter((entry) => entry.status === "finished").length,
-          );
-          setCurrentStreak(statistics?.current_streak ?? 0);
+          setProfileStatistics(statistics);
         } catch (error) {
-          console.error("Could not load your profile:", error);
+          if (!active) return;
+
+          setProfileStatistics(null);
+          setProfileError(
+            error instanceof Error
+              ? error.message
+              : "Could not load your profile statistics.",
+          );
+        } finally {
+          if (active) setProfileLoading(false);
         }
       }
 
@@ -105,9 +103,9 @@ export default function ProfileScreen() {
   }
 
   const stats = [
-    { label: "In Library", value: booksInLibrary },
-    { label: "Books Read", value: booksRead },
-    { label: "Day Streak", value: currentStreak },
+    { label: "In Library", value: profileStatistics?.books_in_library },
+    { label: "Books Read", value: profileStatistics?.books_read },
+    { label: "Day Streak", value: profileStatistics?.current_streak },
   ];
 
   return (
@@ -117,7 +115,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: BottomTabInset + 32 }}
       >
-        <BrandHeader title={username || " "}>
+        <BrandHeader title={profileStatistics?.username ?? "Profile"}>
           <View style={styles.identity}>
             <Image
               source={require("../../../assets/images/icon.png")}
@@ -128,11 +126,20 @@ export default function ProfileScreen() {
           <View style={styles.statsRow}>
             {stats.map((stat) => (
               <View key={stat.label} style={styles.stat}>
-                <Text style={styles.statValue}>{stat.value}</Text>
+                <Text style={styles.statValue}>
+                  {profileLoading
+                    ? "..."
+                    : profileError
+                      ? "--"
+                      : (stat.value ?? 0).toLocaleString()}
+                </Text>
                 <Text style={styles.statLabel}>{stat.label}</Text>
               </View>
             ))}
           </View>
+          {profileError ? (
+            <Text style={styles.profileError}>{profileError}</Text>
+          ) : null}
         </BrandHeader>
 
         <View style={styles.content}>
@@ -217,6 +224,12 @@ const styles = StyleSheet.create({
     color: Palette.muted,
     fontSize: 13,
     marginTop: 2,
+  },
+  profileError: {
+    color: Palette.error,
+    fontSize: 13,
+    marginTop: 12,
+    textAlign: "center",
   },
   content: {
     paddingHorizontal: 20,

@@ -118,6 +118,64 @@ export function getCurrentStreak(
   return streak;
 }
 
+export function getLongestStreak(
+  today: Date,
+  minutesByDay: Map<string, number>,
+  goals: GoalChange[],
+): number {
+  if (goals.length === 0) return 0;
+
+  let firstDayKey = goals[0].starts_on;
+  for (const dayKey of minutesByDay.keys()) {
+    if (dayKey < firstDayKey) firstDayKey = dayKey;
+  }
+
+  const [year, month, dayOfMonth] = firstDayKey.split("-").map(Number);
+  let day = new Date(year, month - 1, dayOfMonth);
+  const todayKey = toDateKey(today);
+  let streak = 0;
+  let longestStreak = 0;
+
+  while (toDateKey(day) <= todayKey) {
+    const key = toDateKey(day);
+    const goal = goalOn(key, goals);
+
+    if (goal !== null && (minutesByDay.get(key) ?? 0) >= goal) {
+      streak += 1;
+      longestStreak = Math.max(longestStreak, streak);
+    } else {
+      streak = 0;
+    }
+
+    day = addDays(day, 1);
+  }
+
+  return longestStreak;
+}
+
+export function sumPagesRead(
+  sessions: { book_id: string; page_reached: number | null }[],
+): number {
+  const furthestPageByBook = new Map<string, number>();
+
+  for (const session of sessions) {
+    if (session.page_reached === null) continue;
+
+    furthestPageByBook.set(
+      session.book_id,
+      Math.max(
+        furthestPageByBook.get(session.book_id) ?? 0,
+        session.page_reached,
+      ),
+    );
+  }
+
+  return [...furthestPageByBook.values()].reduce(
+    (total, pages) => total + pages,
+    0,
+  );
+}
+
 export function getGoalMessage(
   minutes: number,
   goal: number,

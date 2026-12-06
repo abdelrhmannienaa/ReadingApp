@@ -1,4 +1,12 @@
-import { daysAgoKey, type GoalChange, toDateKey } from "@/lib/reading-stats";
+import {
+  daysAgoKey,
+  getCurrentStreak,
+  getLongestStreak,
+  type GoalChange,
+  sumMinutesByDay,
+  sumPagesRead,
+  toDateKey,
+} from "@/lib/reading-stats";
 import { supabase } from "@/lib/supabase";
 import { Platform } from "react-native";
 
@@ -40,6 +48,7 @@ export type UserStatistics = {
   pages_read: number;
   minutes_read: number;
   books_in_library: number;
+  books_read: number;
 };
 
 const API_BASE_URL =
@@ -338,21 +347,53 @@ async function getSignedInUser() {
   return user;
 }
 
-// Returns null when the signed-in user has no statistics row yet.
-export async function fetchUserStatistics(): Promise<UserStatistics | null> {
+export async function fetchUserStatistics(): Promise<UserStatistics> {
   const user = await getSignedInUser();
 
-  const { data, error } = await supabase
-    .from("user_statistics")
-    .select("username, current_streak, highest_streak, pages_read, minutes_read, books_in_library")
-    .eq("user_id", user.id)
-    .maybeSingle<UserStatistics>();
+  const [libraryResult, sessionsResult, goalsResult] = await Promise.all([
+    supabase
+      .from("user_books")
+      .select("status")
+      .eq("user_id", user.id),
+    supabase
+      .from("reading_sessions")
+      .select("book_id, minutes, read_on, page_reached")
+      .eq("user_id", user.id),
+    supabase
+      .from("reading_goals")
+      .select("starts_on, minutes")
+      .eq("user_id", user.id)
+      .order("starts_on", { ascending: true }),
+  ]);
 
-  if (error) {
-    throw new Error(error.message);
+  if (libraryResult.error) {
+    throw new Error(libraryResult.error.message);
+  }
+  if (sessionsResult.error) {
+    throw new Error(sessionsResult.error.message);
+  }
+  if (goalsResult.error) {
+    throw new Error(goalsResult.error.message);
   }
 
-  return data;
+  const library = libraryResult.data ?? [];
+  const sessions = sessionsResult.data ?? [];
+  const goals = (goalsResult.data ?? []) as GoalChange[];
+  const minutesByDay = sumMinutesByDay(sessions);
+  const displayName = user.user_metadata?.display_name;
+
+  return {
+    username:
+      (typeof displayName === "string" && displayName.trim()) ||
+      user.email?.split("@")[0] ||
+      null,
+    current_streak: getCurrentStreak(new Date(), minutesByDay, goals),
+    highest_streak: getLongestStreak(new Date(), minutesByDay, goals),
+    pages_read: sumPagesRead(sessions),
+    minutes_read: sessions.reduce((total, session) => total + session.minutes, 0),
+    books_in_library: library.length,
+    books_read: library.filter((book) => book.status === "finished").length,
+  };
 }
 
 export async function fetchDashboard(): Promise<DashboardData> {
