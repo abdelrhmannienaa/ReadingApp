@@ -6,14 +6,10 @@ import {
   TabTrigger,
   TabTriggerSlotProps,
 } from "expo-router/ui";
-import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { ExternalLink } from "./external-link";
-import { ThemedText } from "./themed-text";
-import { ThemedView } from "./themed-view";
-
-import { Colors, MaxContentWidth, Spacing } from "@/constants/theme";
+import { Palette } from "@/constants/palette";
+import { Spacing } from "@/constants/theme";
 
 export default function AppTabs() {
   return (
@@ -42,46 +38,26 @@ export function TabButton({
   ...props
 }: TabTriggerSlotProps) {
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? "backgroundSelected" : "backgroundElement"}
-        style={styles.tabButtonView}
-      >
-        <ThemedText
-          type="small"
-          themeColor={isFocused ? "text" : "textSecondary"}
-        >
+    <Pressable
+      {...props}
+      style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
+    >
+      <View style={styles.tabButtonContent}>
+        <View
+          style={[styles.indicator, isFocused && styles.activeIndicator]}
+        />
+        <Text style={[styles.label, isFocused && styles.activeLabel]}>
           {children}
-        </ThemedText>
-      </ThemedView>
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
 export function CustomTabList(props: TabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === "unspecified" ? "light" : scheme];
-
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          Expo Starter
-        </ThemedText>
-
-        {props.children}
-
-        <ExternalLink href="https://docs.expo.dev" asChild>
-          <Pressable style={styles.externalPressable}>
-            <ThemedText type="link">Docs</ThemedText>
-            <SymbolView
-              tintColor={colors.text}
-              name={{ ios: "arrow.up.right.square", web: "link" }}
-              size={12}
-            />
-          </Pressable>
-        </ExternalLink>
-      </ThemedView>
+      {props.children}
     </View>
   );
 }
@@ -89,38 +65,48 @@ export function CustomTabList(props: TabListProps) {
 const styles = StyleSheet.create({
   tabListContainer: {
     position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: "100%",
-    padding: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.three,
+    paddingHorizontal: Spacing.two,
+    flexDirection: "row",
+    alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Palette.divider,
+    backgroundColor: Palette.header,
+  },
+  tabButton: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
     justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
   },
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
-    flexDirection: "row",
+  tabButtonContent: {
     alignItems: "center",
-    flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-  },
-  brandText: {
-    marginRight: "auto",
+    justifyContent: "center",
+    gap: Spacing.one,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+  indicator: {
+    width: 20,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "transparent",
   },
-  externalPressable: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.one,
-    marginLeft: Spacing.three,
+  activeIndicator: {
+    backgroundColor: Palette.red,
+  },
+  label: {
+    color: Palette.muted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  activeLabel: {
+    color: Palette.text,
   },
 });
