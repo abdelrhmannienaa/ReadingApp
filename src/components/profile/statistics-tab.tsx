@@ -68,6 +68,11 @@ export default function StatisticsTab() {
       label: "Longest Streak",
       value: `${statistics.highest_streak.toLocaleString()} ${statistics.highest_streak === 1 ? "day" : "days"}`,
     },
+    { label: "Books Read", value: statistics.books_read.toLocaleString() },
+    {
+      label: "In Library",
+      value: statistics.books_in_library.toLocaleString(),
+    },
     { label: "Pages Read", value: statistics.pages_read.toLocaleString() },
     { label: "Minutes Read", value: statistics.minutes_read.toLocaleString() },
   ];

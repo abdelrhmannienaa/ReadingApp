@@ -1,4 +1,8 @@
-import { logReadingSession, type CurrentRead } from "@/api";
+import {
+  fetchUserStatistics,
+  logReadingSession,
+  type CurrentRead,
+} from "@/api";
 import { supabase } from "@/lib/supabase";
 
 jest.mock("@/lib/supabase", () => ({
@@ -69,5 +73,87 @@ describe("logReadingSession system flow", () => {
       status: "finished",
     });
     expect(sessions.insert).toHaveBeenCalledTimes(1);
+  });
+
+  test("computes profile statistics from the signed-in user's activity", async () => {
+    jest.setSystemTime(new Date(2026, 0, 5, 12));
+    mockGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "reader-1",
+          email: "reader@example.com",
+          user_metadata: { display_name: "Reader" },
+        },
+      },
+      error: null,
+    });
+
+    const results = {
+      user_books: {
+        data: [
+          { status: "finished" },
+          { status: "reading" },
+          { status: "want_to_read" },
+        ],
+        error: null,
+      },
+      reading_sessions: {
+        data: [
+          {
+            book_id: "book-1",
+            minutes: 20,
+            read_on: "2026-01-03",
+            page_reached: 20,
+          },
+          {
+            book_id: "book-1",
+            minutes: 15,
+            read_on: "2026-01-04",
+            page_reached: 42,
+          },
+          {
+            book_id: "book-2",
+            minutes: 30,
+            read_on: "2026-01-04",
+            page_reached: 10,
+          },
+        ],
+        error: null,
+      },
+      reading_goals: {
+        data: [{ starts_on: "2026-01-03", minutes: 20 }],
+        error: null,
+      },
+    };
+
+    mockFrom.mockImplementation((table: keyof typeof results) => {
+      const result = results[table];
+      const query = {
+        select: jest.fn(),
+        eq: jest.fn(),
+        order: jest.fn(),
+      };
+
+      query.select.mockReturnValue(query);
+      query.eq.mockImplementation(() =>
+        table === "reading_goals" ? query : Promise.resolve(result),
+      );
+      query.order.mockResolvedValue(result);
+
+      return query;
+    });
+
+    await expect(fetchUserStatistics()).resolves.toEqual({
+      username: "Reader",
+      current_streak: 2,
+      highest_streak: 2,
+      pages_read: 52,
+      minutes_read: 65,
+      books_in_library: 3,
+      books_read: 1,
+    });
+    expect(mockFrom).toHaveBeenCalledWith("user_books");
+    expect(mockFrom).toHaveBeenCalledWith("reading_sessions");
+    expect(mockFrom).toHaveBeenCalledWith("reading_goals");
   });
 });
