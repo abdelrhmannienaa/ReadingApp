@@ -13,8 +13,8 @@ import { Spacing } from "@/constants/theme";
 
 export default function AppTabs() {
   return (
-    <Tabs>
-      <TabSlot style={{ height: "100%" }} />
+    <Tabs style={styles.tabs}>
+      <TabSlot style={styles.tabSlot} />
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
@@ -63,12 +63,15 @@ export function CustomTabList(props: TabListProps) {
 }
 
 const styles = StyleSheet.create({
+  tabs: {
+    flex: 1,
+  },
+  tabSlot: {
+    flex: 1,
+  },
   tabListContainer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     width: "100%",
+    flexShrink: 0,
     paddingTop: Spacing.two,
     paddingBottom: Spacing.three,
     paddingHorizontal: Spacing.two,
